@@ -5,6 +5,7 @@ import {SoftwareRenderer} from './software3d.js';
 import {blocked,findGridPath} from './navigation.js';
 import {createCampusScenes,animateCampusScenes} from './campus-scenes.js';
 import {addCampusLandscape} from './campus-landscape.js';
+import {addCampusDetail} from './campus-detail.js';
 import {renderEncounter,endEncounter} from './encounter-cinematic.js';
 import {prepareAvatarExpression} from './avatar-expression.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
@@ -159,6 +160,7 @@ export class World3D{
   this.configureCrowd();
   createCampusScenes(this);
   addCampusLandscape(this);
+  addCampusDetail(this);
 
 
  }

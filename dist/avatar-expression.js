@@ -2,6 +2,8 @@
  * to the existing original Blender avatar rigs. Both renderers consume the same
  * meshes. This pass never changes root positions, pathing or puzzle actions. */
 import * as THREE from './vendor/three/three.module.js';
+const shadowDisc=new THREE.CircleGeometry(1,24);
+const shadowMats=[.10,.13,.19].map(opacity=>new THREE.MeshBasicMaterial({color:0x344a3c,transparent:true,opacity,depthWrite:false,side:THREE.DoubleSide}));
 const FACES=new WeakMap(), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const axes={x:0,y:.114,z:.217};
 function kindOf(actor,kind){return kind||actor.userData?.avatarKind||actor.userData?.kind||'student'}
@@ -36,6 +38,15 @@ export function prepareAvatarExpression(actor,kind){
  const head=actor?.userData?.head||actor?.getObjectByName?.('HeadRig');if(!head)return null;
  const whites=findByPrefixes(head,['Bright cartoon eye']);if(whites.length!==2)return null;
  kind=kindOf(actor,kind);actor.userData.avatarKind=kind;
+ // Less bobble-head proportions: scale around the actual neck joint, preserving
+ // eye/mouth articulation and the skin join. Adults have a slightly smaller head.
+ const adult=['faculty','clerk'].includes(kind), headFactor=adult?.85:.88;
+ head.scale.multiplyScalar(headFactor);head.position.y-=.017;
+ // Three nested diffuse contact shadows ground even the CPU-rendered characters.
+ // Keep attached to the root rather than the bobbing body so they do not float.
+ const contact=new THREE.Group();contact.name='Avatar ground contact';
+ for(let i=0;i<3;i++){const m=new THREE.Mesh(shadowDisc,shadowMats[i]);m.rotation.x=-Math.PI/2;m.position.set(0,.018+i*.0015,.025);m.scale.set(.38-i*.055,.28-i*.041,1);m.userData.dynamic=true;m.castShadow=false;m.receiveShadow=false;contact.add(m)}
+ actor.add(contact);
  const skinMesh=head.children.find(m=>m.isMesh&&nameStarts(m,'Smooth sculpted face'));
  const skin=skinMesh?.material?.color?.clone()||new THREE.Color(0xd29c75);
  const allEyes=findByPrefixes(head,['Eyelid outline','Bright cartoon eye','Warm iris','Deep pupil','Bright catchlight','Secondary catchlight']);
@@ -56,9 +67,9 @@ export function prepareAvatarExpression(actor,kind){
   let gazeMeshes=eyeMeshes.filter(m=>/^(Warm iris|Deep pupil|Bright catchlight|Secondary catchlight)/.test(nodeName(m)));group.updateWorldMatrix(true,true);for(let m of gazeMeshes)gaze.attach(m);
   // Flatten the large round eyeballs into eyes that sit in the face. Staff's
   // pupils are a little narrower than students' broad expressive eyes.
-  let yScale=['faculty','clerk'].includes(kind)?.58:.66;
-  eyes.push({group,gaze,base:{x:.83,y:yScale,z:.56}});
-  group.scale.set(.83,yScale,.56);
+  let yScale=adult?.53:.60;
+  eyes.push({group,gaze,base:{x:.78,y:yScale,z:.48}});
+  group.scale.set(.78,yScale,.48);
   let brow=new THREE.Group();brow.name='Expressive brow';brow.position.set(cx,.21,.248);head.add(brow);
   let bmesh=head.children.filter(m=>m.isMesh&&nameStarts(m,'Friendly eyebrow')&&Math.sign(localCenter(m).x)===side);reparent(head,brow,bmesh);
   brow.scale.set(.9,.73,.72);brows.push({brow,y:.199,z:.248,side});brow.position.y=.199;

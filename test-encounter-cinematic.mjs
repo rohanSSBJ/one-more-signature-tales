@@ -57,3 +57,50 @@ test('office camera and outdoor sign-only interactions degrade safely',()=>{
  assert.ok(beginEncounter(world,'faculty','The coordinator can handle it.'));assert.ok(renderEncounter(world,100,.016));assert.equal(calls.at(-1)[0],world.roomScene);
  const room=world.roomScene;world.roomScene=null;assert.equal(renderEncounter(world,200,.016),false);assert.equal(world.cinematicEncounter,null);assert.ok(!classes.has('encounter'));assert.ok(room);
 });
+test('office shot stays on open cutaway side, shows both faces and removes temporary paperwork after close',()=>{
+ const {world}=mock(true);
+ world.roomScene=new THREE.Scene();world.roomKey='accounts';world.roomCamera=new THREE.OrthographicCamera(-6,6,4,-4,.1,60);world.roomCamera.position.set(8,9,-10);world.roomCamera.lookAt(0,.5,0);
+ world.roomPlayer=actor(.55,-1.15);world.roomNPC=actor(-.94,.7);world.roomScene.add(world.roomPlayer,world.roomNPC);
+ assert.ok(beginEncounter(world,'accounts','Please submit your form.'));
+ for(let t=0;t<1200;t+=31)renderEncounter(world,t,.031);
+ const enc=world.cinematicEncounter,d=enc.goal.d;
+ assert.ok(d.x>=0&&d.z<0,'camera is on an exterior wall side');
+ const elevation=Math.atan2(enc.goal.position.y-enc.goal.target.y,Math.hypot(enc.goal.position.x-enc.goal.target.x,enc.goal.position.z-enc.goal.target.z));
+ assert.ok(elevation>.39&&elevation<.49,'close shot is not a near-overhead view');
+ for(const a of [world.roomPlayer,world.roomNPC]){
+  a.updateWorldMatrix(true,true);
+  const head=a.userData.head,front=V(0,0,1).applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()));
+  const toLens=enc.goal.position.clone().sub(head.getWorldPosition(V()));toLens.y=0;toLens.normalize();front.y=0;front.normalize();
+  assert.ok(front.dot(toLens)>.55,'an encounter actor has a rear/side-facing head')
+ }
+ assert.ok(enc.folder.parent===world.roomScene);assert.ok(endEncounter(world));assert.equal(enc.folder.parent,null);
+});
+test('outdoor encounter isolates participants without changing prior crowd visibility',()=>{
+ const {world,player,npc}=mock(true),crowd=actor(1,1),hidden=actor(-1,1),vignetteActor=actor(2,2),group=new THREE.Group();
+ hidden.visible=false;group.add(vignetteActor);world.scene.add(crowd,hidden,group);
+ world.npcs=[npc,crowd,hidden];world.campusVignettes=[{group}];assert.ok(beginEncounter(world,'friends','Hey!'));
+ assert.ok(player.visible&&npc.visible);assert.ok(!crowd.visible&&!hidden.visible&&!vignetteActor.visible);
+ renderEncounter(world,0,.03);assert.ok(!crowd.visible&&!vignetteActor.visible);
+ endEncounter(world);assert.equal(crowd.visible,true);assert.equal(hidden.visible,false);assert.equal(vignetteActor.visible,true);assert.ok(npc.visible&&player.visible)
+});
+test('conversation weight shift keeps articulated shoe contact above floor and gaze directed toward partner',()=>{
+ const {world,player,npc}=mock(true);
+ // Reproduce authored avatar joint offsets and shoe toe/heel extents.
+ for(const a of [player,npc])a.userData.legs.forEach((leg,i)=>leg.position.set(i?.116:-.116,.626,0));
+ world.scene.updateMatrixWorld(true);assert.ok(beginEncounter(world,'friends','Could you show me the paperwork?'));
+ for(let t=0;t<7200;t+=43){
+  renderEncounter(world,t,.043);
+  for(const a of [player,npc])for(const leg of a.userData.legs){
+   for(const z of [-.10,.21]){
+    const point=leg.localToWorld(V(0,-.616,z));
+    assert.ok(point.y>=-.004,'shoe fell below ground during posture shift')
+   }
+  }
+ }
+ for(const [a,b] of [[player,npc],[npc,player]]){
+  const head=a.userData.head,front=V(0,0,1).applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()));
+  const towards=b.getWorldPosition(V()).sub(a.getWorldPosition(V()));towards.y=0;towards.normalize();front.y=0;front.normalize();
+  assert.ok(front.dot(towards)>.40,'outdoor conversational gaze does not aim toward partner')
+ }
+ endEncounter(world)
+});

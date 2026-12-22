@@ -105,12 +105,12 @@ function showCinematic(){
  overlay.innerHTML='<video playsinline preload="auto" muted autoplay poster="assets/video/campus-intro-poster.jpg"><source src="assets/video/campus-intro.mp4" type="video/mp4"></video><div class="cinematic-brand"><span>ONE MORE SIGNATURE</span><b>TALES</b></div><div class="cinematic-controls"><button type="button" id="introAudio">♪ Enable sound</button><button type="button" id="introSkip">Skip intro ⏭</button></div><div class="cinematic-progress"><i></i></div>';
  document.body.append(overlay);
  const video=overlay.querySelector('video'),sound=overlay.querySelector('#introAudio'),skip=overlay.querySelector('#introSkip'),bar=overlay.querySelector('.cinematic-progress i');
- let finished=false;
+ let finished=false,playBlocked=false;
  const end=()=>{if(finished)return;finished=true;video.pause();overlay.remove();document.body.classList.remove('playing-intro');try{sessionStorage.setItem('signature-intro-seen-v1','1')}catch{}modalOpen=false;intro()};
  video.muted=true;video.addEventListener('ended',end,{once:true});video.addEventListener('error',end,{once:true});video.addEventListener('timeupdate',()=>{if(Number.isFinite(video.duration)&&video.duration>0)bar.style.width=(video.currentTime/video.duration*100)+'%'});
- skip.addEventListener('click',end);sound.addEventListener('click',()=>{video.muted=!video.muted;sound.textContent=video.muted?'♪ Enable sound':'♪ Sound on';video.play().catch(()=>{})});
+ skip.addEventListener('click',end);sound.addEventListener('click',()=>{video.muted=playBlocked?false:!video.muted;playBlocked=false;sound.textContent=video.muted?'♪ Enable sound':'♪ Sound on';video.play().catch(()=>{playBlocked=true;sound.textContent='▶ Play intro with sound'})});
  overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();end()}});skip.focus();
- video.play().catch(()=>{sound.textContent='▶ Play intro with sound';sound.onclick=()=>{video.muted=false;video.play().catch(end)}});
+ video.play().catch(()=>{playBlocked=true;sound.textContent='▶ Play intro with sound'});
  // A failed network request cannot strand a player. Skip stays available, and
  // a decodable file starts immediately once loaded.
 }

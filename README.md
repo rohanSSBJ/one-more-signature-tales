@@ -50,3 +50,6 @@ Each tale begins with its own distractible friend conversation: a club-night dis
 
 ### Conversation cinematics and opening film (v12)
 Players can chat naturally with campus personalities before asking about their paperwork. Optional small talk takes two simulated minutes and does not grant evidence. Conversations use real-time camera framing, animated expressions and body language, plus distinctive original Blender interiors for five offices. A separate 15-second original Muse-generated opening cinematic with audio plays at launch, is always skippable and can be replayed from the title screen.
+
+### Campus and conversation polish (v13)
+Following independent review of actual renderer output, the campus now has flowering trees, planted lawn pockets, a study pergola, an entrance shelter, roof gardens and services, and building-specific details. Characters have smaller heads, subdued eyes, contact shadows, partner-directed gaze, nodding and conversational weight shifts. During encounters the camera exposes the decorated office cutaway, bystanders step out of frame, and the player holds a real paperwork folder.
