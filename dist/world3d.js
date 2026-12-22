@@ -4,11 +4,12 @@ import { places } from './engine.js';
 import {SoftwareRenderer} from './software3d.js';
 import {blocked,findGridPath} from './navigation.js';
 import {createCampusScenes,animateCampusScenes} from './campus-scenes.js';
+import {addCampusLandscape} from './campus-landscape.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const S=3.35, toWorld=p=>V((p.x-5)*S,0,(p.y-5)*S);
 const buildings=['faculty','hod','accounts','coordinator','copy','registrar','canteen','library','hostel','lecture','union'];
 const height={faculty:2.1,hod:2.6,accounts:2.1,coordinator:1.98,copy:1.6,registrar:2.2,canteen:1.55,gate:1.7,notice:1.15,friends:1.5,senior:1.5,library:2.9,hostel:3.5,sports:1.6,lecture:2.6,union:2.7};
-const hues={grass:0x91c74d,grass2:0x9bce53,path:0xc4c8bd,path2:0xd7dad0,stone:0x8fa298,earth:0x8e684a,water:0x32bed4,red:0xeb5a45,blue:0x3478c7,skin:0xf4bd83,hair:0x47352c};
+const hues={grass:0x82bd69,grass2:0x8cc572,path:0xd5d6c7,path2:0xe3e3d8,stone:0x9baa95,earth:0x8e684a,water:0x32bed4,red:0xeb5a45,blue:0x3478c7,skin:0xf4bd83,hair:0x47352c};
 const materials={};const mat=c=>materials[c]??=(new THREE.MeshStandardMaterial({color:c,roughness:.85,flatShading:false}));
 const cubeGeo=new THREE.BoxGeometry(1,1,1), sphereGeo=new THREE.SphereGeometry(1,9,6), cylGeo=new THREE.CylinderGeometry(1,1,1,12);
 function mesh(geo,c,x,y,z,sx=1,sy=1,sz=1){let m=new THREE.Mesh(geo,mat(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;m.receiveShadow=true;return m}
@@ -46,12 +47,12 @@ function character(color=0xe8623e,style=0){
 export class World3D{
  constructor(container,onMove,onArrive,onNearby,canMove,onError){
   this.el=container;this.onMove=onMove;this.onArrive=onArrive;this.onNearby=onNearby;this.canMove=canMove;this.onError=onError;this.keys={};this.touch={x:0,z:0};this.path=[];this.target=null;this.hover=null;this.angle=Math.PI/4;this.follow=true;this.zoom=1.25;this.lead=null;this.near=null;this.last=0;this.walkPhase=0;this.distance=0;this.disposed=false;
-  this.scene=new THREE.Scene();this.scene.background=new THREE.Color(0xaee3f2);this.scene.fog=new THREE.Fog(0xaee3f2,35,90);
+  this.scene=new THREE.Scene();this.scene.background=new THREE.Color(0xbfe7df);this.scene.fog=new THREE.Fog(0xbfe7df,38,94);
   try{this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});}catch(e){this.renderer=new SoftwareRenderer();this.software=true;container.classList.add('software3d');}
-  this.quality='crisp';this.el.classList.toggle('crisp',this.quality==='crisp');this.renderer.setPixelRatio(this.software?1:Math.min(1.5,window.devicePixelRatio||1));this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.25;container.prepend(this.renderer.domElement);this.renderer.domElement.className='worldcanvas';this.renderer.domElement.setAttribute('aria-label','Live 3D campus world');
+  this.quality='crisp';this.el.classList.toggle('crisp',this.quality==='crisp');this.renderer.setPixelRatio(this.software?1:Math.min(1.5,window.devicePixelRatio||1));this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.12;container.prepend(this.renderer.domElement);this.renderer.domElement.className='worldcanvas';this.renderer.domElement.setAttribute('aria-label','Live 3D campus world');
   this.camera=new THREE.OrthographicCamera(-15,15,10,-10,.1,120);
   this.camTarget=V();this.camGoal=V();this.pan=V();this.dragging=false;
-  this.scene.add(new THREE.HemisphereLight(0xf5faff,0x91a568,2.1));let sun=new THREE.DirectionalLight(0xffedcb,3.0);sun.position.set(-9,24,12);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-30;sun.shadow.camera.right=30;sun.shadow.camera.top=30;sun.shadow.camera.bottom=-30;sun.shadow.bias=-.0005;sun.shadow.normalBias=.04;this.scene.add(sun);this.sun=sun;
+  this.scene.add(new THREE.HemisphereLight(0xe8f5ff,0xb9b98c,2.3));let sun=new THREE.DirectionalLight(0xffe8c6,2.35);sun.position.set(-15,23,12);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-30;sun.shadow.camera.right=30;sun.shadow.camera.top=30;sun.shadow.camera.bottom=-30;sun.shadow.bias=-.0005;sun.shadow.normalBias=.025;sun.shadow.radius=3;this.scene.add(sun);this.sun=sun;let fill=new THREE.DirectionalLight(0xc8e5ff,.55);fill.position.set(20,10,-14);this.scene.add(fill);
   this.loader=new GLTFLoader();this.colliders=[];this.objects={};this.npcs=[];this.anchors={};this.approaches={};
   this.ground=new THREE.Group();this.scene.add(this.ground);
   this.createTerrain();
@@ -71,7 +72,7 @@ export class World3D{
  }
  createTerrain(){
   // Surround the college with a continuous landscape rather than a floating board.
-  let meadow=box(0x70a34e,0,-.78,0,100,.2,100);meadow.userData.layer=-2;this.ground.add(meadow);
+  let meadow=box(0x79ad6b,0,-.78,0,100,.2,100);meadow.userData.layer=-2;this.ground.add(meadow);
   let road=box(0x81948a,-24,-.64,0,14,.08,4.1);road.userData.layer=-1;this.ground.add(road);
   for(let i=0;i<7;i++){let stripe=box(0xe6d8a4,-30+i*2,-.59,0,.85,.025,.07);stripe.userData.layer=-1;this.ground.add(stripe)}
   // Four-lane visual perimeter with campus crosswalk and curbs, outside the play fence.
@@ -83,13 +84,12 @@ export class World3D{
   for(let i=0;i<6;i++){let stripe=box(0xf8efd4,-18.8-i*.62,-.53,.0,.28,.021,3.25);stripe.userData.layer=-1;this.ground.add(stripe)}
 
   const base=box(hues.earth,0,-.52,0,38.2,.95,38.2);let slab=box(hues.grass,0,-.07,0,38.0,.16,38.0);base.userData.layer=0;slab.userData.layer=0;this.ground.add(base,slab);
-  const tileCount=11*11;let inst=new THREE.InstancedMesh(new THREE.BoxGeometry(S-.02,.07,S-.02),mat(hues.grass),tileCount),dummy=new THREE.Object3D();let idx=0;
-  for(let x=0;x<=10;x++)for(let y=0;y<=10;y++){const p=toWorld({x,y});dummy.position.set(p.x,.01,p.z);dummy.updateMatrix();inst.setMatrixAt(idx,dummy.matrix);let tint=(x*7+y*3)%5===0?hues.grass2:hues.grass;inst.setColorAt(idx,new THREE.Color(tint).multiplyScalar(1+(((x*13+y*11)%7)-3)*.009));idx++}
-  // Use white instance material so the specified tile hues are visible.
-  inst.material=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});inst.receiveShadow=true;inst.userData.layer=1;this.ground.add(inst);
+  // Continuous turf, not a tiled checkerboard. The lawn's color and ambient
+  // planting give a continuous campus garden under the paths.
+  const turf=box(0x82bd69,0,.015,0,36.9,.07,36.9);turf.userData.layer=1;this.ground.add(turf);
   // Stone footpaths and sidewalks instead of a checkerboard of giant tiles.
-  for(let x of [1,4,6]){let p=toWorld({x,y:5}),road=box(0xc5c9be,p.x,.075,0,1.62,.05,36.9);road.userData.layer=2;this.ground.add(road);for(let side of [-1,1]){let curb=box(0xe1e4d8,p.x+side*.865,.10,0,.12,.05,36.9);curb.userData.layer=2;this.ground.add(curb)}}
-  for(let y of [4,5,8]){let p=toWorld({x:5,y}),road=box(0xc8cbc3,0,.083,p.z,36.9,.05,1.62);road.userData.layer=2;this.ground.add(road);for(let side of [-1,1]){let curb=box(0xe0e4dc,0,.11,p.z+side*.865,36.9,.05,.12);curb.userData.layer=2;this.ground.add(curb)}}
+  for(let x of [1,4,6]){let p=toWorld({x,y:5}),road=box(0xd3d5c8,p.x,.075,0,1.62,.05,36.9);road.userData.layer=2;this.ground.add(road);for(let side of [-1,1]){let curb=box(0xedead9,p.x+side*.865,.10,0,.12,.05,36.9);curb.userData.layer=2;this.ground.add(curb)}}
+  for(let y of [4,5,8]){let p=toWorld({x:5,y}),road=box(0xd8dacd,0,.083,p.z,36.9,.05,1.62);road.userData.layer=2;this.ground.add(road);for(let side of [-1,1]){let curb=box(0xedead9,0,.11,p.z+side*.865,36.9,.05,.12);curb.userData.layer=2;this.ground.add(curb)}}
   // Fine paver seams along the main courtyard promenade.
   for(let i=0;i<31;i++){let x=-17.5+i*1.13;let tile=box(0xa5aea5,x,.115,0,.023,.018,1.53);tile.userData.layer=2;this.ground.add(tile)}
 
@@ -99,7 +99,7 @@ export class World3D{
   // Painted crossing stripes at the pedestrian junctions, with deliberate scale.
   for(let [x,z] of [[-13.4,-3.35],[-3.35,0],[3.35,10.05]])for(let i=0;i<5;i++){let cross=box(0xf2f3dc,x-.58+i*.29,.127,z,.14,.012,1.04);cross.userData.layer=2;this.ground.add(cross)}
   // Paved central square, rocks, flower tufts, tiny colorful pennants.
-  let plaza=box(0xd8dbcc,-.5,.07,-.5,7.5,.1,7.5);plaza.userData.layer=2;this.ground.add(plaza);
+  let plaza=box(0xe0dfd2,-.5,.07,-.5,7.5,.1,7.5);plaza.userData.layer=2;this.ground.add(plaza);
   for(let i=0;i<(this.software?13:28);i++){let x=-17+((i*17)%34),z=-17+((i*13+5)%34);if(Math.abs(x)<4&&Math.abs(z)<4)continue;let b=ball(0x5fae3b,x,.1,z,.14,1,.7,1);this.ground.add(b);if(i%3===0){this.ground.add(ball([0xf9d540,0xe86ba6,0xffffff][i%3],x,.25,z,.08))}}
   for(let i=0;i<=10;i++){let p=toWorld({x:i,y:0});this.ground.add(box(0xc49e6f,p.x,.24,-18.4,S-.05,.50,.28),box(0xded0a1,p.x,.56,-18.4,.32,.32,.38));}
   // Actual campus geography: sports court, paved courtyard, landscaped border.
@@ -117,7 +117,7 @@ export class World3D{
 
   function configure(o){o.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});return o}
   for(let k of buildings){let p=toWorld(places[k]);let o=configure(prefab[k].clone(true));let scale=['library','hostel','faculty','hod','registrar'].includes(k)?1.55:['lecture','union'].includes(k)?1.36:1.72;o.scale.setScalar(scale);o.position.copy(p);this.scene.add(o);this.objects[k]=o;o.updateMatrixWorld(true);let bounds=new THREE.Box3().setFromObject(o);let hx=Math.max(p.x-bounds.min.x,bounds.max.x-p.x),hz=Math.max(p.z-bounds.min.z,bounds.max.z-p.z);this.colliders.push({x:p.x,z:p.z,hx,hz});if(this.software)this.contactShadow(p.x+.25,p.z+.12,hx*1.05,hz*.95,0x779758);this.approaches[k]=V(p.x,0,p.z+hz+.35);this.anchors[k]=V(p.x,bounds.max.y+.46,p.z);
-  let front=this.approaches[k],roads=[-3.35,0,10.05],target=roads.reduce((a,b)=>Math.abs(b-front.z)<Math.abs(a-front.z)?b:a,roads[0]);let len=Math.max(.55,Math.abs(target-front.z));let walk=box(0xcbd0c5,p.x,.076,(front.z+target)/2,1.05,.04,len);walk.userData.layer=2;this.scene.add(walk);
+  let front=this.approaches[k],roads=[-3.35,0,10.05],target=roads.reduce((a,b)=>Math.abs(b-front.z)<Math.abs(a-front.z)?b:a,roads[0]);let len=Math.max(.55,Math.abs(target-front.z));let walk=box(0xd7dacd,p.x,.076,(front.z+target)/2,1.05,.04,len);walk.userData.layer=2;this.scene.add(walk);
 }
 
   for(let k of ['gate','notice']){let p=toWorld(places[k]),o=configure(prefab[k].clone(true));o.position.copy(p);o.scale.setScalar(1.65);this.scene.add(o);this.objects[k]=o;this.anchors[k]=p.clone().add(V(0,height[k]+.46,0));}
@@ -154,6 +154,7 @@ export class World3D{
   for(let i=0;i<(this.software?1:3);i++){let a=this.makeAvatar(i%2?'senior':'friend',0x68bc84);let p=toWorld([{x:2.8,y:4.5},{x:6.8,y:6.2},{x:3,y:6.25}][i]);a.position.copy(p).add(V(0,.06,.12));a.scale.setScalar(.85);a.userData.seated=true;a.userData.legs.forEach(l=>l.rotation.x=-1.35);a.rotation.y=Math.PI/2;this.scene.add(a);this.npcs.push(a)}
   this.configureCrowd();
   createCampusScenes(this);
+  addCampusLandscape(this);
 
 
  }
@@ -169,7 +170,7 @@ export class World3D{
   let j=0;for(let n of this.npcs){let v=n.userData;if(!v.wander&&!v.wanderPath)continue;let points=routes[j++%routes.length].map(([x,y])=>toWorld({x,y})).filter(p=>!this.blocked(p.x,p.z));if(points.length<2)continue;let route=[];for(let i=0;i<points.length;i++){let a=points[i],b=points[(i+1)%points.length],part=findGridPath(a,b,(x,z)=>this.blocked(x,z));route.push(...part.map(p=>V(p.x,0,p.z)))}if(route.length<2)continue;n.position.copy(points[0]);v.crowdRoute=route;v.crowdIndex=0;v.crowdSpeed=1.25+(j%3)*.19;}
  }
  walkCrowd(n,dt,t){let v=n.userData;if(!v.crowdRoute?.length)return;let target=v.crowdRoute[v.crowdIndex],delta=target.clone().sub(n.position);delta.y=0;let len=delta.length();if(len<.09){v.crowdIndex=(v.crowdIndex+1)%v.crowdRoute.length;return}let move=delta.normalize().multiplyScalar(Math.min(len,v.crowdSpeed*dt)),x=n.position.x+move.x,z=n.position.z+move.z;if(!this.blocked(x,z)){n.position.x=x;n.position.z=z;n.rotation.y=Math.atan2(move.x,move.z);v.legs.forEach((l,i)=>l.rotation.x=Math.sin(t*.009+i*Math.PI)*.45);v.arms.forEach((a,i)=>a.rotation.x=-Math.sin(t*.009+i*Math.PI)*.36)}else{v.crowdIndex=(v.crowdIndex+1)%v.crowdRoute.length}}
- contactShadow(x,z,rx,rz,col=0x749f54){let g=new THREE.Mesh(new THREE.CircleGeometry(1,18),new THREE.MeshBasicMaterial({color:col,side:THREE.DoubleSide}));g.rotation.x=-Math.PI/2;g.position.set(x,.12,z);g.scale.set(rx,rz,1);g.userData.layer=2;this.scene.add(g)}
+ contactShadow(x,z,rx,rz,col=0x527b4a){for(let i=0;i<8;i++){let g=new THREE.Mesh(new THREE.CircleGeometry(1,40),new THREE.MeshBasicMaterial({color:0x385740,side:THREE.DoubleSide,transparent:true,opacity:.028,depthWrite:false}));g.rotation.x=-Math.PI/2;g.position.set(x+.065*i,.106+i*.0003,z-.045*i);let a=1.01+i*.065;g.scale.set(rx*a,rz*a,1);g.userData.layer=2;this.scene.add(g)}}
  makeAvatar(kind,color,style=0){const tpl=this.prefabs?.['avatar_'+kind];if(!tpl)return character(color,style);let root=tpl.clone(true),body=root.getObjectByName('BodyBob'),arms=['LeftArm','RightArm'].map(n=>root.getObjectByName(n)),legs=['LeftLeg','RightLeg'].map(n=>root.getObjectByName(n));if(!body||arms.some(x=>!x)||legs.some(x=>!x))return character(color,style);root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.userData.dynamic=true}});root.userData={body,arms,legs,head:root.getObjectByName('HeadRig'),phase:Math.random()*6.28};return root}
  enterOffice(k){
   if(this.roomScene&&this.roomKey===k)return;
@@ -195,7 +196,7 @@ export class World3D{
  toggleQuality(){this.quality=this.quality==='pixel'?'crisp':'pixel';this.el.classList.toggle('crisp',this.quality==='crisp');this.resize();return this.quality}
  setZoom(d){this.zoom=Math.min(2.1,Math.max(.65,this.zoom+d));this.resize()}
  toggleFollow(){this.follow=!this.follow;this.pan.set(0,0,0);this.zoom=this.follow?1.25:.72;this.resize();return this.follow}
- resize(){if(!this.renderer)return;let w=this.el.clientWidth,h=this.el.clientHeight;if(!w||!h)return;let scale=this.quality==='crisp'?(this.software?Math.min(.85,1150/w):Math.min(1,1600/w)):Math.min(.70,900/w);this.renderer.setSize(Math.max(360,Math.round(w*scale)),Math.max(220,Math.round(h*scale)),false);let a=w/h,view=13.8/this.zoom;this.camera.left=-view*a;this.camera.right=view*a;this.camera.top=view;this.camera.bottom=-view;this.camera.updateProjectionMatrix()}
+ resize(){if(!this.renderer)return;let w=this.el.clientWidth,h=this.el.clientHeight;if(!w||!h)return;let scale=this.quality==='crisp'?(this.software?Math.min(.90,1200/w):Math.min(1,1600/w)):Math.min(.70,900/w);this.renderer.setSize(Math.max(360,Math.round(w*scale)),Math.max(220,Math.round(h*scale)),false);let a=w/h,view=13.8/this.zoom;this.camera.left=-view*a;this.camera.right=view*a;this.camera.top=view;this.camera.bottom=-view;this.camera.updateProjectionMatrix()}
  setupControls(){
   let keys=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'];
   addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(keys.includes(k)&&this.canMove()){e.preventDefault();this.keys[k]=true;}if((k==='e'||(k==='enter'&&!(e.target instanceof HTMLButtonElement)))&&this.canMove()){e.preventDefault();this.interact()}})
@@ -266,7 +267,7 @@ export class World3D{
 
   if(!this.software||!this.labelUpdate||t-this.labelUpdate>110){this.updateLabels();this.labelUpdate=t}const you=document.getElementById('you');if(you){let v=p.clone().add(V(0,1.7,0)).project(this.camera);let px=Math.round((v.x+1)/2*this.el.clientWidth),py=Math.round((1-v.y)/2*this.el.clientHeight);if(you.dataset.x!==String(px)){you.dataset.x=px;you.style.left=px+'px'}if(you.dataset.y!==String(py)){you.dataset.y=py;you.style.top=py+'px'}you.style.visibility=this.ready?'visible':'hidden'}
  }
- setTime(minutes){if(!this.sun)return;let f=Math.max(0,Math.min(1,(minutes-540)/225));this.sun.color.setHex(f<.4?0xffeac9:0xfff1dc);this.sun.intensity=2.7+f*.35}
+ setTime(minutes){if(!this.sun)return;let f=Math.max(0,Math.min(1,(minutes-540)/225));this.sun.color.setHex(f<.4?0xffeac9:0xfff1dc);this.sun.intensity=2.22+f*.35}
  setLead(k){this.lead=k||null}
  updateLabels(){if(!this.ready)return;let w=this.el.clientWidth,h=this.el.clientHeight;for(let k in this.anchors){let a=this.anchors[k].clone().project(this.camera),b=document.getElementById('m-'+k);if(!b)continue;b.style.left=((a.x+1)/2*w)+'px';b.style.top=((1-a.y)/2*h)+'px';b.style.visibility=(Math.abs(a.x)>1.03||Math.abs(a.y)>1.07)?'hidden':'visible';b.classList.toggle('near',this.near===k)}}
 }

@@ -23,7 +23,7 @@ Regenerate assets using Blender:
 - `blender -b --python art/simplify_prefabs.py`
 
 ## Tests
-`npm test` checks 23 cases: all five stories, the HOD loop, contradictory advice, roster, corrected IDs, book custody, expired deadlines, and collision-aware routes.
+`npm test` checks 26 cases: all five stories, the HOD loop, contradictory advice, roster, corrected IDs, book custody, expired deadlines, and collision-aware routes.
 
 ## Devpost description
 College students waste precious hours chasing contradictory approvals because useful procedural knowledge lives with experienced peers. One More Signature turns five everyday campus problems into a pixel-styled walkable 3D RPG, rewarding asking the right people, verifying evidence and planning before navigating bureaucracy.
@@ -34,10 +34,13 @@ The modular chibi player and NPC character meshes are now Blender originals too,
 ### Immersive update
 The normal world is intentionally HUD-free. Select a tale to enter full screen (where supported). WASD/arrows or click ground to move; click a building/character for automatic pathfinding and dialogue on arrival; E interacts when nearby. A gold diamond and directional edge arrow indicate the next evidence-dependent lead. J reveals the quest book; M shows the campus map; Esc pauses; Q waits 10 minutes. The pause screen offers crisp or pixel graphics, music/SFX, and fullscreen. Touch controls appear on small screens. Progress autosaves locally.
 
-The modern campus buildings, physical signage, lecture hall, student union, sports bleachers, stage, shuttle and bins are original Blender models. Generate the detailed architecture with `blender -b --python art/build_campus_architecture.py`; optimize WebGL batches with `blender -b --python art/batch_architecture.py`; generate exact low-poly compatibility meshes with `SIG_SOFT_ARCH=1 blender -b --python art/build_campus_architecture.py`; generate added props with `blender -b --python art/build_campus_extras.py`. Real-time effects include moving shuttle, strolling students, football, fountain droplets, greetings, synthesized footsteps and campus chirps, optional music. There are now 23 tests, including every tale's route against the actual Blender model bounds.
+The modern campus buildings, physical signage, lecture hall, student union, sports bleachers, stage, shuttle and bins are original Blender models. Generate the detailed architecture with `blender -b --python art/build_campus_architecture.py`; optimize WebGL batches with `blender -b --python art/batch_architecture.py`; generate exact low-poly compatibility meshes with `SIG_SOFT_ARCH=1 blender -b --python art/build_campus_architecture.py`; generate added props with `blender -b --python art/build_campus_extras.py`. Real-time effects include moving shuttle, strolling students, football, fountain droplets, greetings, synthesized footsteps and campus chirps, optional music. There are now 26 tests, including every tale's route against the actual Blender model bounds.
 
 ### Campus life update
 Original Blender sky and atmosphere meshes: `blender -b --python art/build_atmosphere.py` creates drifting faceted cloud puffs, articulated flapping birds, and cloth flags. The live scene includes student greetings, seated classmates, a moving campus shuttle, football drills and fountain particles. Time changes daylight, and campus bell cues, synthesized wind, bird chirps, footsteps, subtle music and paper/interaction sounds play after the player starts a story. Sound can be muted in the Esc pause menu.
 
 ### Campus life and navigation (v8)
 Drag the world to pan freely without moving the player. Scroll to zoom; WASD or selecting a destination resumes camera tracking. Building façades and contextual interaction labels identify campus destinations. Original Blender avatars have distinct hair, clothing, shoes, bags, and jointed heads; campus vignettes feature couples, conversation, reel filming, and outdoor study. Three tree variants and pedestrian paving make the campus feel like a real college. `npm test` runs both mission/path tests and the CPU/GPU vignette tests.
+
+### Campus sim visual overhaul (v10)
+New original beveled Blender buildings have distinctive roof motifs and integrated facade typography rather than tall signboards. Rounded character rigs and portraits, rounded trees, courtyard mosaic, garden beds, tea kiosk and scooters are modeled or procedurally generated. The CPU fallback now rasterizes mesh triangles into a true depth buffer with interpolated lighting, shared static/dynamic occlusion, transparent effects, and cached static geometry. The UI uses clean rounded campus-themed panels; the game remains HUD-free while exploring.

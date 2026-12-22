@@ -39,3 +39,20 @@ for(const software of [true,false])test('all four campus scenes animate and pres
  const couple=scenes[0];animateCampusScenes(world,0);let relaxed=couple.b.position.x-couple.a.position.x;
  animateCampusScenes(world,1800);assert.ok(couple.b.position.x-couple.a.position.x<relaxed,'brief kiss moves students closer');
 });
+
+test('all original character meshes retain animated joint names and bounded CPU geometry',()=>{
+ for(const name of ['student','friend','senior','faculty','clerk','sport']){
+  const counts=[];
+  for(const dir of ['','soft/']){
+   const raw=fs.readFileSync(new URL('./dist/assets/'+dir+'avatar_'+name+'.glb',import.meta.url));
+   assert.equal(raw.toString('utf8',0,4),'glTF');
+   const gltf=JSON.parse(raw.subarray(20,20+raw.readUInt32LE(12)).toString());
+   for(const n of ['AvatarRoot','BodyBob','HeadRig','LeftArm','RightArm','LeftLeg','RightLeg'])assert.ok(gltf.nodes.some(g=>g.name===n),name+' lacks '+n);
+   let triangleCount=0;
+   for(const m of gltf.meshes)for(const p of m.primitives)triangleCount+=gltf.accessors[p.indices??p.attributes.POSITION].count/3;
+   counts.push(triangleCount)
+  }
+  assert.ok(counts[0]>counts[1],name+' high and CPU meshes should differ');
+  assert.ok(counts[1]<5000,name+' fallback triangle budget exceeded');
+ }
+});
