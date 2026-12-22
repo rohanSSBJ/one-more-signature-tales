@@ -1,4 +1,5 @@
 import {friendStories,gossipCost,gossipStage,gossipReply} from './dialogue.js';
+import {smallTalk,canChat} from './encounters.js';
 export const places={
  gate:{name:'Main gate',x:1,y:5,kind:'gate'},faculty:{name:'Faculty',x:2,y:1,kind:'office'},hod:{name:'HOD',x:7,y:1,kind:'office'},accounts:{name:'Accounts',x:8,y:5,kind:'office'},coordinator:{name:'Coordinator',x:5,y:2,kind:'office'},copy:{name:'Xerox shop',x:1,y:8,kind:'shop'},friends:{name:'Friends',x:3,y:6,kind:'peer'},senior:{name:'Senior',x:6,y:8,kind:'peer'},notice:{name:'Notice board',x:4,y:4,kind:'notice'},registrar:{name:'Admin office',x:9,y:8,kind:'office'},canteen:{name:'Canteen',x:7,y:4,kind:'peer'},library:{name:'Central library',x:4.15,y:9.6,kind:'office'},hostel:{name:'Student hostel',x:9.3,y:1.4,kind:'peer'},sports:{name:'Sports court',x:7.8,y:9.6,kind:'peer'},lecture:{name:'Lecture hall',x:2.6,y:2.65,kind:'office'},union:{name:'Student union',x:6.9,y:6.6,kind:'peer'}
 };
@@ -11,7 +12,7 @@ export const missions=[
 ];
 export const fmt=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
 export const cost=(a,b)=>Math.max(2,Math.ceil((Math.abs(places[a].x-places[b].x)+Math.abs(places[a].y-places[b].y))*1.5));
-export function start(i=0){return {i,t:540,cash:50,pos:'gate',visits:0,docs:[...missions[i].start],notes:[],log:[],route:['gate'],status:'play',favors:0,verified:false,friend:false,helped:false,loop:0,mistakes:0,banterStage:0,banterMinutes:0}}
+export function start(i=0){return {i,t:540,cash:50,pos:'gate',visits:0,docs:[...missions[i].start],notes:[],log:[],route:['gate'],status:'play',favors:0,verified:false,friend:false,helped:false,loop:0,mistakes:0,banterStage:0,banterMinutes:0,chatted:{},socialMinutes:0}}
 export function tick(s,n){if(s.status!=='play')return;s.t+=n;if(s.t>=missions[s.i].deadline)s.status='lost'}
 export function log(s,msg){s.log.unshift(fmt(s.t)+' · '+msg)}
 export function note(s,key,title,body,type='fact'){let n=s.notes.find(n=>n.key===key);if(n)Object.assign(n,{title,body,type});else s.notes.unshift({key,title,body,type})}
@@ -26,6 +27,11 @@ export function interact(s,p,act){
  if(act==='wait'){tick(s,10);return 'Ten minutes pass.'}
  if(!open(s,p))return 'The door is locked. Try a different route or wait.'
  switch(act){
+ case 'smalltalk': {
+   if(!canChat(s,p))return 'Let’s get back to your paperwork.';
+   tick(s,2);s.chatted??={};s.chatted[p]=1;s.socialMinutes=(s.socialMinutes||0)+2;
+   r=smallTalk[p].reply;log(s,'Had a brief conversation with '+places[p].name+' (+2 min)');break;
+ }
  case 'gossip': {
    if(p!=='friends'||s.friend)return 'Back to the paperwork, bro.';
    let stage=gossipStage(s);if(stage>=2)return 'Okay, gossip is over. Ask about your file.';

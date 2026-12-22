@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {smallTalk,canChat,greeting,actionLine} from './dist/encounters.js';
+import {start,travel,interact,open,tick,has} from './dist/engine.js';
+for(const k of Object.keys(smallTalk))test('meeting '+k+' allows optional small talk once, no fake evidence',()=>{let s=start(0);travel(s,k);while(!open(s,k))tick(s,5);let t=s.t;assert.ok(greeting(s,k,'base').length>20);assert.equal(canChat(s,k),true);assert.equal(interact(s,k,'smalltalk'),smallTalk[k].reply);assert.equal(s.t,t+2);assert.equal(s.socialMinutes,2);assert.equal(s.docs.length,2);assert.equal(s.notes.length,0);assert.equal(canChat(s,k),false);interact(s,k,'smalltalk');assert.equal(s.t,t+2);});
+test('natural task dialogue preserves special puzzle choices',()=>{assert.match(actionLine('registrar','id_correct',2,'old'),/05217/);assert.match(actionLine('coordinator','kit_correct',4,'old'),/LAB-204/);assert.match(actionLine('copy','copy',0,'old'),/Two copies/);assert.match(actionLine('accounts','accounts',0,'old'),/refund/);});

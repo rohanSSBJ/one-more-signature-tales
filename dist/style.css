@@ -66,3 +66,27 @@ aside{position:absolute;top:84px;right:14px;bottom:95px;width:min(365px,calc(100
 #edgeHint{border-radius:50%;box-shadow:0 3px 12px #1b3e3740}
 @media(max-width:800px){.title-screen .dialog{padding:18px}.title-screen .bigtitle,.dialog .bigtitle{font-size:clamp(27px,8vw,42px)!important}.title-screen p,.dialog p{font-size:13px}.title-screen .choices button{font-size:15px}.overlay.talking .dialog h2{font-size:22px}}
 .banter-cost{font:700 13px/1.42 system-ui,sans-serif;color:#9b542f;background:#f8e7cb;border:1px solid #eacba5;border-radius:10px;padding:8px 10px;margin:7px 0}
+/* Two people in the conversation rather than a task menu. */
+.player-reply{display:flex;gap:9px;align-items:center;justify-content:flex-end;margin:7px 0 9px;padding-left:24px;animation:reply-enter .18s ease-out}
+.player-reply>img{order:2;width:42px;height:42px;border:1px solid #dcb383;border-radius:13px;background:#e6c895;object-fit:contain}
+.player-reply>div{max-width:84%;display:grid;gap:2px;text-align:right;background:#dbece0;padding:7px 11px;border-radius:13px 13px 3px 13px;color:#244c42}
+.player-reply b{font-size:10px;letter-spacing:.12em;color:#497769}
+.player-reply span{font-weight:650;font-size:13px;line-height:1.3}
+.npc-reply{animation:reply-enter .2s ease-out}
+@keyframes reply-enter{from{opacity:.3;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.overlay.talking .dialog .choices button{font-size:14px;font-weight:650;text-align:left;line-height:1.35;white-space:normal}
+.overlay.talking .dialog .choices button.primary{font-weight:800}
+@media(max-width:800px){.player-reply span{font-size:12px}.overlay.talking .dialog .choices button{font-size:13px}.overlay.talking .dialog{max-height:66vh;overflow:auto}}
+.encounter #markers,.encounter #you,.encounter #edgeHint,.encounter .dpad,.encounter .talkbtn,.encounter .camera-controls{display:none!important}
+.encounter.worldcanvas{image-rendering:auto}
+
+#cinematicIntro{position:fixed;inset:0;z-index:500;background:#102522;display:grid;place-items:center;isolation:isolate;overflow:hidden}
+#cinematicIntro video{width:100%;height:100%;object-fit:contain;background:#102522}
+.cinematic-brand{position:absolute;left:clamp(14px,3vw,42px);top:clamp(12px,3vh,30px);display:flex;gap:7px;align-items:center;color:#fff6e4;text-shadow:0 2px 14px #102b2bef;font:800 clamp(12px,1.2vw,18px)/1.2 system-ui,sans-serif;letter-spacing:.03em}
+.cinematic-brand b{padding:4px 8px;background:#286c61d9;border-radius:5px;color:#fff1cf}
+.cinematic-controls{position:absolute;right:clamp(12px,3vw,40px);bottom:clamp(20px,4vh,45px);display:flex;gap:9px}
+.cinematic-controls button{background:#23443ee6;color:#fff8e7;border:1px solid #ffffff5c;border-radius:28px;padding:9px 16px;font:750 14px system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 20px #0005}
+.cinematic-controls button:hover,.cinematic-controls button:focus-visible{background:#f9e4ab;color:#23443e;outline:2px solid #fff}
+.cinematic-progress{position:absolute;bottom:0;height:4px;background:#ffffff4a;width:100%}.cinematic-progress i{display:block;height:100%;width:0;background:#f7c66a;transition:width .18s linear}
+.playing-intro .shell{pointer-events:none}
+.encounter .dialog .avatar{box-shadow:none}

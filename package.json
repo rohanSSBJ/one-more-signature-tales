@@ -1,1 +1,1 @@
-{"name":"one-more-signature","type":"module","version":"1.0.0","scripts":{"test":"node --test test.mjs test-campus-scenes.mjs test-renderer.mjs test-dialogue.mjs"}}
+{"name":"one-more-signature","type":"module","version":"1.0.0","scripts":{"test":"node --test test.mjs test-campus-scenes.mjs test-renderer.mjs test-dialogue.mjs test-encounters.mjs test-encounter-cinematic.mjs"}}

@@ -47,3 +47,6 @@ New original beveled Blender buildings have distinctive roof motifs and integrat
 
 ### Campus banter (v11)
 Each tale begins with its own distractible friend conversation: a club-night disaster, a viral fest reel, a chai bill, a missing charger, or a LinkedIn group-project flex. Gossip consumes simulated time (6 then 8 minutes) without unlocking a quest clue. The player can always redirect the conversation to the actual problem, and the end-of-run summary records time spent on gossip. All existing clue paths work with or without the optional chatter.
+
+### Conversation cinematics and opening film (v12)
+Players can chat naturally with campus personalities before asking about their paperwork. Optional small talk takes two simulated minutes and does not grant evidence. Conversations use real-time camera framing, animated expressions and body language, plus distinctive original Blender interiors for five offices. A separate 15-second original Muse-generated opening cinematic with audio plays at launch, is always skippable and can be replayed from the title screen.

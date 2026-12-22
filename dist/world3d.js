@@ -5,6 +5,8 @@ import {SoftwareRenderer} from './software3d.js';
 import {blocked,findGridPath} from './navigation.js';
 import {createCampusScenes,animateCampusScenes} from './campus-scenes.js';
 import {addCampusLandscape} from './campus-landscape.js';
+import {renderEncounter,endEncounter} from './encounter-cinematic.js';
+import {prepareAvatarExpression} from './avatar-expression.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const S=3.35, toWorld=p=>V((p.x-5)*S,0,(p.y-5)*S);
 const buildings=['faculty','hod','accounts','coordinator','copy','registrar','canteen','library','hostel','lecture','union'];
@@ -112,7 +114,7 @@ export class World3D{
 
  }
  async populate(){
-  let assets=[...buildings,'gate','tree','tree_tall','tree_round','bench','notice','lamp','fountain','bikes','planter','interior_office','interior_library','interior_copy','interior_canteen','avatar_student','avatar_friend','avatar_senior','avatar_faculty','avatar_clerk','avatar_sport','bleachers','stage','shuttle','bins','wayfinding','cloud','bird','flag'];let entries=await Promise.all(assets.map(async k=>[k,(await this.loader.loadAsync('assets/'+(this.software?'soft/':'')+k+'.glb')).scene]));let prefab=Object.fromEntries(entries);this.prefabs=prefab;
+  let assets=[...buildings,'gate','tree','tree_tall','tree_round','bench','notice','lamp','fountain','bikes','planter','interior_office','interior_faculty','interior_hod','interior_coordinator','interior_accounts','interior_registrar','interior_library','interior_copy','interior_canteen','avatar_student','avatar_friend','avatar_senior','avatar_faculty','avatar_clerk','avatar_sport','bleachers','stage','shuttle','bins','wayfinding','cloud','bird','flag'];let entries=await Promise.all(assets.map(async k=>[k,(await this.loader.loadAsync('assets/'+(this.software?'soft/':'')+k+'.glb')).scene]));let prefab=Object.fromEntries(entries);this.prefabs=prefab;
   let original=this.player;this.player=this.makeAvatar('student',0xef6746);this.player.position.copy(original.position);this.player.rotation.copy(original.rotation);this.player.scale.copy(original.scale);this.scene.remove(original);this.scene.add(this.player);
 
   function configure(o){o.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});return o}
@@ -121,6 +123,8 @@ export class World3D{
 }
 
   for(let k of ['gate','notice']){let p=toWorld(places[k]),o=configure(prefab[k].clone(true));o.position.copy(p);o.scale.setScalar(1.65);this.scene.add(o);this.objects[k]=o;this.anchors[k]=p.clone().add(V(0,height[k]+.46,0));}
+  // The security guard is a real conversation partner at the edge of the gate.
+  this.encounterActors={};let guard=this.makeAvatar('clerk',0x467eae,2);guard.position.copy(toWorld(places.gate)).add(V(.6,0,-.54));guard.scale.setScalar(1.08);guard.rotation.y=.45;this.scene.add(guard);this.npcs.push(guard);this.encounterActors.gate=guard;
   for(let k of ['friends','senior','sports']){let p=toWorld(places[k]),bench=configure(prefab.bench.clone(true));bench.position.copy(p.clone().add(V(-.45,0,-.42)));this.scene.add(bench);
    let ch=this.makeAvatar(k==='friends'?'friend':k==='sports'?'sport':'senior',k==='friends'?0x34b5a3:0x9871db,k==='senior'?2:1);ch.scale.setScalar(1.20);ch.position.copy(p);ch.rotation.y=.6;this.scene.add(ch);this.npcs.push(ch);this.objects[k]=ch;this.anchors[k]=p.clone().add(V(0,2.35,0));
    if(k==='friends'){let pal=this.makeAvatar('sport',0xf7b843,2);pal.scale.setScalar(1.08);pal.position.copy(p.clone().add(V(.65,0,-.28)));pal.rotation.y=-.5;this.scene.add(pal);this.npcs.push(pal)}
@@ -171,11 +175,11 @@ export class World3D{
  }
  walkCrowd(n,dt,t){let v=n.userData;if(!v.crowdRoute?.length)return;let target=v.crowdRoute[v.crowdIndex],delta=target.clone().sub(n.position);delta.y=0;let len=delta.length();if(len<.09){v.crowdIndex=(v.crowdIndex+1)%v.crowdRoute.length;return}let move=delta.normalize().multiplyScalar(Math.min(len,v.crowdSpeed*dt)),x=n.position.x+move.x,z=n.position.z+move.z;if(!this.blocked(x,z)){n.position.x=x;n.position.z=z;n.rotation.y=Math.atan2(move.x,move.z);v.legs.forEach((l,i)=>l.rotation.x=Math.sin(t*.009+i*Math.PI)*.45);v.arms.forEach((a,i)=>a.rotation.x=-Math.sin(t*.009+i*Math.PI)*.36)}else{v.crowdIndex=(v.crowdIndex+1)%v.crowdRoute.length}}
  contactShadow(x,z,rx,rz,col=0x527b4a){for(let i=0;i<8;i++){let g=new THREE.Mesh(new THREE.CircleGeometry(1,40),new THREE.MeshBasicMaterial({color:0x385740,side:THREE.DoubleSide,transparent:true,opacity:.028,depthWrite:false}));g.rotation.x=-Math.PI/2;g.position.set(x+.065*i,.106+i*.0003,z-.045*i);let a=1.01+i*.065;g.scale.set(rx*a,rz*a,1);g.userData.layer=2;this.scene.add(g)}}
- makeAvatar(kind,color,style=0){const tpl=this.prefabs?.['avatar_'+kind];if(!tpl)return character(color,style);let root=tpl.clone(true),body=root.getObjectByName('BodyBob'),arms=['LeftArm','RightArm'].map(n=>root.getObjectByName(n)),legs=['LeftLeg','RightLeg'].map(n=>root.getObjectByName(n));if(!body||arms.some(x=>!x)||legs.some(x=>!x))return character(color,style);root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.userData.dynamic=true}});root.userData={body,arms,legs,head:root.getObjectByName('HeadRig'),phase:Math.random()*6.28};return root}
+ makeAvatar(kind,color,style=0){const tpl=this.prefabs?.['avatar_'+kind];if(!tpl)return character(color,style);let root=tpl.clone(true),body=root.getObjectByName('BodyBob'),arms=['LeftArm','RightArm'].map(n=>root.getObjectByName(n)),legs=['LeftLeg','RightLeg'].map(n=>root.getObjectByName(n));if(!body||arms.some(x=>!x)||legs.some(x=>!x))return character(color,style);root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.userData.dynamic=true}});root.userData={body,arms,legs,head:root.getObjectByName('HeadRig'),phase:Math.random()*6.28,avatarKind:kind};prepareAvatarExpression(root,kind);return root}
  enterOffice(k){
   if(this.roomScene&&this.roomKey===k)return;
   if(!this.ready||!['faculty','hod','accounts','coordinator','registrar','library','copy','canteen','hostel','lecture','union'].includes(k))return;
-  let name=k==='library'?'interior_library':k==='copy'?'interior_copy':k==='canteen'||k==='hostel'||k==='union'?'interior_canteen':'interior_office';
+  let name=k==='library'?'interior_library':k==='copy'?'interior_copy':k==='canteen'||k==='hostel'||k==='union'?'interior_canteen':['faculty','hod','coordinator','accounts','registrar'].includes(k)?'interior_'+k:'interior_office';
   let room=new THREE.Scene();room.userData.room=true;room.background=new THREE.Color(0x234b40);
   room.add(new THREE.HemisphereLight(0xffeec9,0x97a276,2.5));let sun=new THREE.DirectionalLight(0xffe3bd,2.7);sun.position.set(3,8,6);room.add(sun);
   let asset=this.prefabs[name].clone(true);asset.traverse(o=>{if(o.isMesh){let n=(o.name+' '+(o.parent?.name||'')).toLowerCase();if(/cutaway|parquet|floor.tile|back.wall|side.wall/.test(n))o.userData.layer=/floor.tile/.test(n)?1:0;else o.userData.layer=2}});room.add(asset);
@@ -183,7 +187,7 @@ export class World3D{
   this.roomScene=room;this.roomKey=k;this.roomNPC=person;this.roomPlayer=player;this.path=[];this.target=null;this.destination.visible=false;this.pathDots.visible=false;this.el.classList.add('inside');this.renderer.invalidate?.();
   this.roomCamera=new THREE.OrthographicCamera(-5.6,5.6,3.5,-3.5,.1,60);this.roomCamera.position.set(8,9,-10);this.roomCamera.lookAt(0,.45,0);
  }
- exitOffice(){if(!this.roomScene)return;this.roomScene=null;this.roomKey=null;this.roomNPC=null;this.roomPlayer=null;this.el.classList.remove('inside');this.renderer.invalidate?.();}
+ exitOffice(){endEncounter(this);if(!this.roomScene)return;this.roomScene=null;this.roomKey=null;this.roomNPC=null;this.roomPlayer=null;this.el.classList.remove('inside');this.renderer.invalidate?.();}
  approach(k){if(this.approaches[k])return this.approaches[k].clone();let pos=toWorld(places[k]);if(buildings.includes(k))pos.z+=2.0;else if(k==='friends'||k==='senior'||k==='sports')pos.z+=1.05;else if(k==='notice')pos.z+=.6;return pos}
  reset(){this.exitOffice();this.pathDots.visible=false;this.follow=true;this.pan.set(0,0,0);this.zoom=1.25;this.resize();this.player?.position.copy(toWorld(places.gate));this.path=[];this.target=null;this.near=null;this.distance=0;this.destination&&(this.destination.visible=false);this.keys={};this.touch={x:0,z:0};this.camTarget.copy(this.follow?(this.player?.position||V()):V());}
  blocked(x,z){return blocked(x,z,this.colliders,18.6)}
@@ -233,8 +237,8 @@ export class World3D{
   let x=(this.keys.d||this.keys.arrowright?1:0)-(this.keys.a||this.keys.arrowleft?1:0)+this.touch.x;let z=(this.keys.s||this.keys.arrowdown?1:0)-(this.keys.w||this.keys.arrowup?1:0)+this.touch.z;let right=V(Math.cos(this.angle),0,-Math.sin(this.angle)),down=V(Math.sin(this.angle),0,Math.cos(this.angle));let v=right.multiplyScalar(x).add(down.multiplyScalar(z));if(v.length()>1)v.normalize();return v
  }
  loop(t){
-  if(!this.renderer||this.disposed)return;let dt=Math.min(.16,(t-this.last)/1000||.016);this.last=t;
-  if(this.roomScene){let a=this.el.clientWidth/this.el.clientHeight,range=4.45;this.roomCamera.left=-range*a;this.roomCamera.right=range*a;this.roomCamera.top=range;this.roomCamera.bottom=-range;this.roomCamera.updateProjectionMatrix();this.roomNPC.userData.body.position.y=Math.sin(t*.002)*.025;this.roomPlayer.userData.body.position.y=Math.sin(t*.0023)*.018;this.renderer.render(this.roomScene,this.roomCamera);return}
+  if(!this.renderer||this.disposed||document.body.classList.contains('playing-intro'))return;let dt=Math.min(.16,(t-this.last)/1000||.016);this.last=t;
+  if(this.roomScene){let a=this.el.clientWidth/this.el.clientHeight,range=4.45;this.roomCamera.left=-range*a;this.roomCamera.right=range*a;this.roomCamera.top=range;this.roomCamera.bottom=-range;this.roomCamera.updateProjectionMatrix();this.roomNPC.userData.body.position.y=Math.sin(t*.002)*.025;this.roomPlayer.userData.body.position.y=Math.sin(t*.0023)*.018;if(renderEncounter(this,t,dt))return;this.renderer.render(this.roomScene,this.roomCamera);return}
   let p=this.player?.position;if(!p)return;
   let move=V(),active=this.ready&&this.canMove();
   if(active){let direct=this.screenInput();if(direct.lengthSq()>.01){this.pan.set(0,0,0);this.path=[];this.target=null;this.destination.visible=false;this.pathDots.visible=false;move=direct}
@@ -262,6 +266,7 @@ export class World3D{
   let nearest=null,min=1.30;for(let k in places){let d=p.distanceTo(this.approach(k));if(d<min){min=d;nearest=k}}
   if(nearest!==this.near){this.near=nearest;this.onNearby(nearest)}
   const target=(this.follow?p.clone().multiplyScalar(.70):V()).add(this.pan);target.y=.4;if(this.dragging)this.camTarget.copy(target);else if(this.software){if(!this.follow||this.pan.lengthSq()>.001)this.camTarget.copy(target);else if(this.camTarget.distanceTo(target)>1.5)this.camTarget.copy(target)}else this.camTarget.lerp(target,1-Math.exp(-dt*4));let pos=this.camTarget.clone().add(V(Math.sin(this.angle)*24,23,Math.cos(this.angle)*24));this.camera.position.copy(pos);this.camera.lookAt(this.camTarget);this.camera.updateMatrixWorld();
+  if(renderEncounter(this,t,dt))return;
   this.renderer.render(this.scene,this.camera);
   const edge=document.getElementById('edgeHint');if(edge){let a=show?anchor.clone().project(this.camera):null;let off=a&&(Math.abs(a.x)>.92||Math.abs(a.y)>.86);edge.classList.toggle('visible',!!off);if(off){let x=Math.max(-.90,Math.min(.90,a.x)),y=Math.max(-.84,Math.min(.84,a.y));edge.style.left=((x+1)/2*this.el.clientWidth)+'px';edge.style.top=((1-y)/2*this.el.clientHeight)+'px';edge.textContent='➤';edge.style.transform='translate(-50%,-50%) rotate('+Math.atan2(-a.y,a.x)+'rad)';}}
 
