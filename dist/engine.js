@@ -1,3 +1,4 @@
+import {friendStories,gossipCost,gossipStage,gossipReply} from './dialogue.js';
 export const places={
  gate:{name:'Main gate',x:1,y:5,kind:'gate'},faculty:{name:'Faculty',x:2,y:1,kind:'office'},hod:{name:'HOD',x:7,y:1,kind:'office'},accounts:{name:'Accounts',x:8,y:5,kind:'office'},coordinator:{name:'Coordinator',x:5,y:2,kind:'office'},copy:{name:'Xerox shop',x:1,y:8,kind:'shop'},friends:{name:'Friends',x:3,y:6,kind:'peer'},senior:{name:'Senior',x:6,y:8,kind:'peer'},notice:{name:'Notice board',x:4,y:4,kind:'notice'},registrar:{name:'Admin office',x:9,y:8,kind:'office'},canteen:{name:'Canteen',x:7,y:4,kind:'peer'},library:{name:'Central library',x:4.15,y:9.6,kind:'office'},hostel:{name:'Student hostel',x:9.3,y:1.4,kind:'peer'},sports:{name:'Sports court',x:7.8,y:9.6,kind:'peer'},lecture:{name:'Lecture hall',x:2.6,y:2.65,kind:'office'},union:{name:'Student union',x:6.9,y:6.6,kind:'peer'}
 };
@@ -10,7 +11,7 @@ export const missions=[
 ];
 export const fmt=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
 export const cost=(a,b)=>Math.max(2,Math.ceil((Math.abs(places[a].x-places[b].x)+Math.abs(places[a].y-places[b].y))*1.5));
-export function start(i=0){return {i,t:540,cash:50,pos:'gate',visits:0,docs:[...missions[i].start],notes:[],log:[],route:['gate'],status:'play',favors:0,verified:false,friend:false,helped:false,loop:0,mistakes:0}}
+export function start(i=0){return {i,t:540,cash:50,pos:'gate',visits:0,docs:[...missions[i].start],notes:[],log:[],route:['gate'],status:'play',favors:0,verified:false,friend:false,helped:false,loop:0,mistakes:0,banterStage:0,banterMinutes:0}}
 export function tick(s,n){if(s.status!=='play')return;s.t+=n;if(s.t>=missions[s.i].deadline)s.status='lost'}
 export function log(s,msg){s.log.unshift(fmt(s.t)+' · '+msg)}
 export function note(s,key,title,body,type='fact'){let n=s.notes.find(n=>n.key===key);if(n)Object.assign(n,{title,body,type});else s.notes.unshift({key,title,body,type})}
@@ -25,16 +26,25 @@ export function interact(s,p,act){
  if(act==='wait'){tick(s,10);return 'Ten minutes pass.'}
  if(!open(s,p))return 'The door is locked. Try a different route or wait.'
  switch(act){
- case 'friend':tick(s,3);s.friend=true;note(s,'friend','Peer lead',m.friend,'rumor');r=m.friend+' The current circular is '+m.code+'.';break;
- case 'help':tick(s,5);s.helped=true;s.favors=1;note(s,'favor','A returning favour','A friend will cover your photocopies.');r='Thanks! I owe you one. Tell the Xerox shop I sent you.';break;
+ case 'gossip': {
+   if(p!=='friends'||s.friend)return 'Back to the paperwork, bro.';
+   let stage=gossipStage(s);if(stage>=2)return 'Okay, gossip is over. Ask about your file.';
+   let minutes=gossipCost[stage];tick(s,minutes);s.banterStage=stage+1;s.banterMinutes=(s.banterMinutes||0)+minutes;
+   r=gossipReply(s);log(s,'Got sidetracked with friends (+'+minutes+' min)');break;
+ }
+ case 'friend': {
+   let repeat=s.friend;tick(s,3);s.friend=true;note(s,'friend','Peer lead',m.friend,'rumor');
+   r=(p==='friends'?(repeat?'Yeah yeah, here is the actual process again. ':friendStories[i].pivot+' '):'')+m.friend+' The current circular is '+m.code+'.';break;
+ }
+ case 'help':tick(s,5);s.helped=true;s.favors=1;note(s,'favor','A returning favour','A friend will cover your photocopies.');r='AH, my ID was inside my phone case this whole time. Legend. I owe you photocopies. Tell Xerox bhaiya I sent you.';break;
  case 'senior':tick(s,3);if(i===3){note(s,'custody','Book trail',m.senior);r=m.senior;}else{note(s,'old','Old advice',m.senior,s.verified?'bad':'rumor');r=m.senior;}break;
  case 'archive':tick(s,2);note(s,'oldnotice','Unverified archived notice',m.old.replace(' Superseded.',''),'rumor');r=m.old.replace(' Superseded.','')+' The date is from last semester. There may be a newer circular.';break;
  case 'notice':tick(s,s.friend?3:20);verify(s,m);r=m.rule;break;
  case 'faculty':tick(s,5);
    if(i===4){r=submit(s,m);break}
    if(i===1&&has(s,m.extra)&&s.verified){add(s,m.stamp);r='The corrected roster matches the dates. Here is the mentor recommendation.'}
-   else{s.loop++;note(s,'faculty','Faculty instruction','Faculty says ask the HOD first. It may be a generic process.','rumor');r='First ask the HOD, beta. I cannot approve without knowing the procedure. My next class starts in four minutes!'}break;
- case 'hod':tick(s,5);s.loop++;note(s,'hod','HOD instruction','HOD says ask your faculty first. Both offices are sending you to each other.','rumor');r='Faculty needs to recommend it first. Go meet your mentor. My stamp is not a fast-pass ticket!';break;
+   else{s.loop++;note(s,'faculty','Faculty instruction','Faculty says ask the HOD first. It may be a generic process.','rumor');r='First ask the HOD, beta. I have a class in four minutes! The HOD needs to recommend it first.'}break;
+ case 'hod':tick(s,5);s.loop++;note(s,'hod','HOD instruction','HOD says ask your faculty first. Both offices are sending you to each other.','rumor');r='Faculty needs to recommend it first. Go meet your mentor. What? She sent you here? Strange. Anyway, my next meeting is starting. Please come back with her signature!';break;
  case 'coordinator':tick(s,5);
    if(!s.verified&&!s.friend){r='Which circular are you under? Check the latest procedure.';break}
    if(i===1&&!has(s,'Event roster')){r='Invitation says Friday. The portal has marked Thursday AND Friday. I need the event roster to correct the dates.';note(s,'date','Date mismatch','The invitation alone is not evidence for both dates. Ask the sports teammate for the signed roster.','rumor');break}
@@ -45,7 +55,7 @@ export function interact(s,p,act){
    if(s.loop>=2)note(s,'loop','LOOP BROKEN','The old generic route was unnecessary for this mission.','fact');break;
  case 'copy':
    if(!m.copy){r='You do not need any copies for this tale.';break}
-   if(has(s,m.copy)){r='You already have your photocopies.';break}if(s.cash<8&&!s.favors){r='Not enough cash.';break}tick(s,4);if(s.favors)s.favors=0;else s.cash-=8;add(s,m.copy);r='Two crisp copies, boss. Every great college adventure ends at Xerox.';break;
+   if(has(s,m.copy)){r='You already have your photocopies.';break}if(s.cash<8&&!s.favors){r='Not enough cash.';break}tick(s,4);if(s.favors)s.favors=0;else s.cash-=8;add(s,m.copy);r='Two crisp copies, boss. Yesterday someone printed their entire 180-page PDF because they forgot to select page range. Your ₹8 is a much better deal.';break;
  case 'registrar':tick(s,5);
    if(i===2){if(has(s,m.extra)&&has(s,'Corrected application ID: 05217')&&s.verified){add(s,m.stamp);r='Now the IDs match exactly. Application and eligibility verified.'}else{r='Record mismatch! Form ID 5217 is not an exact match for bank proof 05217. Compare the two documents and choose the correct ID.';note(s,'mismatch','ID discrepancy','Form: 5217. Source bank proof: 05217. The leading zero is meaningful.')}} 
    else if(i===1||i===3)r=submit(s,m);else r=i===4?'This is an inventory issue, not Admin. Ask the coordinator.':'This desk does not process your event claim. Ask Accounts.';break;

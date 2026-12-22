@@ -65,3 +65,4 @@ aside{position:absolute;top:84px;right:14px;bottom:95px;width:min(365px,calc(100
 .marker,.mobile-tools button,.camera-controls button{font-family:system-ui,sans-serif}
 #edgeHint{border-radius:50%;box-shadow:0 3px 12px #1b3e3740}
 @media(max-width:800px){.title-screen .dialog{padding:18px}.title-screen .bigtitle,.dialog .bigtitle{font-size:clamp(27px,8vw,42px)!important}.title-screen p,.dialog p{font-size:13px}.title-screen .choices button{font-size:15px}.overlay.talking .dialog h2{font-size:22px}}
+.banter-cost{font:700 13px/1.42 system-ui,sans-serif;color:#9b542f;background:#f8e7cb;border:1px solid #eacba5;border-radius:10px;padding:8px 10px;margin:7px 0}
